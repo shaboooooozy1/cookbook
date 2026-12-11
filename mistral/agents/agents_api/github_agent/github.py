@@ -20,6 +20,16 @@ from mistralai.extra.mcp.stdio import (
 from mcp import ClientSession
 load_dotenv()
 
+# Chainlit applies allow_origins (.chainlit/config.toml) to HTTP requests only. Make the
+# Socket.IO endpoint that carries the chat enforce the same list, so that another web
+# page cannot drive this agent while it runs locally. This uses Chainlit internals:
+# re-test it when upgrading Chainlit.
+if __name__ != "__main__":  # `python github.py` loads this file again through run_chainlit()
+    from chainlit.config import config
+    from chainlit.server import sio
+
+    sio.eio.cors_allowed_origins = list(config.project.allow_origins)
+
 
 MODEL = "mistral-medium-latest"
 api_key = os.environ["MISTRAL_API_KEY"]

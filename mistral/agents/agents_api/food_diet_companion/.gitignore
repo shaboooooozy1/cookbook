@@ -1,5 +1,7 @@
 # Ignore all files in the .chainlit folder
 .chainlit/*
+# ...except the config, which carries the allowed-origins list
+!.chainlit/config.toml
 chainlit.md
 
 # Byte-compiled / optimized / DLL files

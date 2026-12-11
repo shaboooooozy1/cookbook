@@ -7,6 +7,15 @@ import re
 import asyncio
 import os
 
+# Chainlit applies allow_origins (.chainlit/config.toml) to HTTP requests only. Make the
+# Socket.IO endpoint that carries the chat enforce the same list, so that another web
+# page cannot drive this agent while it runs locally. This uses Chainlit internals:
+# re-test it when upgrading Chainlit.
+from chainlit.config import config
+from chainlit.server import sio
+
+sio.eio.cors_allowed_origins = list(config.project.allow_origins)
+
 # Only these HubSpot CRM object types may be written back by model-generated update payloads.
 ALLOWED_OBJECT_TYPES = {"deals", "contacts", "companies"}
 

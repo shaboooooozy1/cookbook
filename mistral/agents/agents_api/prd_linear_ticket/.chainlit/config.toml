@@ -15,7 +15,8 @@ user_session_timeout = 1296000  # 15 days
 # Enable third parties caching (e.g LangChain cache)
 cache = false
 
-# Authorized origins
+# Authorized origins. The app also applies this list to the Socket.IO (WebSocket) endpoint.
+# If you serve the app on another host or port, add that origin here.
 allow_origins = ["http://localhost:8000", "http://127.0.0.1:8000"]
 
 [features]
