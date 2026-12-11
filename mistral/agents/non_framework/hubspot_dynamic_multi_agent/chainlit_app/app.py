@@ -69,14 +69,23 @@ class HubSpotConnector:
 
     async def batch_update(self, updates: Dict) -> None:
         """Perform batch updates to HubSpot"""
+        # Validate the whole payload before the first write, so a payload that is
+        # rejected never leaves some object types already updated in HubSpot.
+        if not isinstance(updates, dict):
+            raise ValueError("Update payload must be a JSON object keyed by object type")
         for object_type, update_list in updates.items():
             if object_type not in ALLOWED_OBJECT_TYPES:
                 raise ValueError(f"Refusing update for unknown object type: {object_type!r}")
+            if not isinstance(update_list, list):
+                raise ValueError(f"Updates for {object_type!r} must be a list of records")
             for item in update_list:
                 if (not isinstance(item, dict)
                         or not re.fullmatch(r"\d+", str(item.get("id", "")))
                         or not isinstance(item.get("properties"), dict)):
                     raise ValueError(f"Malformed update record: {item!r}")
+
+        written_types = []  # object types with at least one batch already written
+        for object_type, update_list in updates.items():
             if not update_list:
                 continue
 
@@ -95,7 +104,12 @@ class HubSpotConnector:
 
                 response = requests.post(url, headers=headers, json=payload)
                 if response.status_code not in [200, 202]:
-                    raise Exception(f"HubSpot update error: {response.text}")
+                    # HubSpot batch updates are not transactional: name what was already written.
+                    already = (f" (already written before this error: {', '.join(written_types)})"
+                               if written_types else "")
+                    raise Exception(f"HubSpot update error: {response.text}{already}")
+                if object_type not in written_types:
+                    written_types.append(object_type)
 
 async def magistral_reasoning(prompt: str) -> Dict[str, str]:
     """Use reasoning model for query analysis and planning"""
