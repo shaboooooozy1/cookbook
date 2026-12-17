@@ -10,7 +10,7 @@ Ask questions in plain English → Get analysis/ Report + automated CRM updates(
 
 **Example:** *"Assign priorities to all deals based on deal value"*
 - Analyzes all deals automatically
-- Calculates priority scores  
+- Calculates priority scores
 - Updates HubSpot records in batches
 - Provides executive summary
 
@@ -23,7 +23,7 @@ Ask questions in plain English → Get analysis/ Report + automated CRM updates(
 ## 🏗️ Architecture
 
 - **Lead Agent**: Analyzes queries using Magistral reasoning
-- **Sub-Agents**: Created dynamically for specific tasks  
+- **Sub-Agents**: Created dynamically for specific tasks
 - **Synthesis Agent**: Combines results into final answers
 - **HubSpot Connector**: Handles CRM data and updates
 
@@ -45,7 +45,7 @@ uv sync
 ```
 
 2. Get API keys:
-   - [HubSpot API Key](https://developers.hubspot.com/docs/guides/api/overview) 
+   - [HubSpot API Key](https://developers.hubspot.com/docs/guides/api/overview)
    - [Mistral API Key](https://console.mistral.ai/api-keys)
 
 3. Set environment variables:
@@ -58,6 +58,8 @@ export MISTRAL_API_KEY="your_mistral_key"
 ```bash
 uv run chainlit run app.py
 ```
+
+The app accepts browser connections only from `http://localhost:8000` and `http://127.0.0.1:8000` (`allow_origins` in `.chainlit/config.toml`). To serve it on another host or port, add that origin to the list, otherwise the chat will not connect.
 
 ## 💡 Example Query
 

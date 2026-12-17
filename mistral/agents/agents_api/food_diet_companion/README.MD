@@ -64,6 +64,8 @@ export MISTRAL_API_KEY=<your-mistral-api-key>
 chainlit run agent.py
 ```
 
+The app accepts browser connections only from `http://localhost:8000` and `http://127.0.0.1:8000` (`allow_origins` in `.chainlit/config.toml`). To serve it on another host or port, add that origin to the list, otherwise the chat will not connect.
+
 ## Usage
 
 1. Open your browser and navigate to `http://localhost:8000`

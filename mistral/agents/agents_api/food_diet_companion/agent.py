@@ -19,6 +19,25 @@ from loguru import logger
 from tools.configs import mistral_model, client
 load_dotenv()
 
+# Chainlit applies allow_origins (.chainlit/config.toml) to HTTP requests only. Make the
+# Socket.IO endpoint that carries the chat enforce the same list, so that another web
+# page cannot drive this agent while it runs locally. This uses Chainlit internals:
+# re-test it when upgrading Chainlit.
+if __name__ != "__main__":  # `python agent.py` loads this file again through run_chainlit()
+    from chainlit.config import config, config_file
+    from chainlit.server import sio
+
+    _allowed_origins = list(config.project.allow_origins)
+    # Engine.IO skips the Origin check for an empty list and accepts every origin for "*",
+    # which is what Chainlit writes when it finds no .chainlit/config.toml where it starts.
+    if not _allowed_origins or "*" in _allowed_origins:
+        raise RuntimeError(
+            f"allow_origins in {config_file} is {_allowed_origins!r}, which would let any web "
+            "page drive this agent. Start the app from its own directory, so that Chainlit "
+            "loads the sample's .chainlit/config.toml, and keep explicit origins there."
+        )
+    sio.eio.cors_allowed_origins = _allowed_origins
+
 @cl.on_chat_start
 async def on_chat_start():
     await cl.Message(content="Welcome to NutriSense—your personal diet assistant! How about we start by setting your daily diet goals?").send()
@@ -40,7 +59,7 @@ router_agent = client.beta.agents.create(
 food_logging_agent = client.beta.agents.create(
     model=mistral_model,
     name="food-logging-agent",
-    description="""Agent to log the food taken by the user. 
+    description="""Agent to log the food taken by the user.
                    Few sample queries:
                    1. Log the food for lunch - 1 bowl chicken, 2 eggs.
                    2. I had 2 eggs for breakfast.

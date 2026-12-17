@@ -48,6 +48,8 @@ Run the application:
 chainlit run app.py
 ```
 
+The app accepts browser connections only from `http://localhost:8000` and `http://127.0.0.1:8000` (`allow_origins` in `.chainlit/config.toml`). To serve it on another host or port, add that origin to the list, otherwise the chat will not connect.
+
 Open your browser and ask questions like:
 - "What's the current stock price of AAPL?"
 - "Get me a report on the historical stock prices of microsoft and save it to msft_historical.md"

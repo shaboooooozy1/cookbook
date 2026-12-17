@@ -1,4 +1,4 @@
-# Travel Assistant 
+# Travel Assistant
 
 A powerful AI-powered travel assistant built with Mistral's agent SDK that helps users plan their trips, book accommodations, and manage their travel needs.
 
@@ -64,11 +64,10 @@ export SERP_API_KEY=<your-serp-api-key>
 chainlit run agent.py -w
 ```
 
+The app accepts browser connections only from `http://localhost:8000` and `http://127.0.0.1:8000` (`allow_origins` in `.chainlit/config.toml`). To serve it on another host or port, add that origin to the list, otherwise the chat will not connect.
+
 ## Usage
 
 1. Open your browser and navigate to `http://localhost:8000`
 2. Start chatting with the assistant using natural language
 3. Follow the assistant's prompts to complete your travel-related tasks
-
-
-

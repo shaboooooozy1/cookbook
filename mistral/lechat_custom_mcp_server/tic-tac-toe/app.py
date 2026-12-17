@@ -163,6 +163,8 @@ def make_room_move(room_id):
 
     room = rooms[room_id]
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Invalid JSON body'}), 400
     position = data.get('position')
 
     if not isinstance(position, int) or isinstance(position, bool) or not 0 <= position <= 8:
@@ -226,6 +228,8 @@ def room_chat(room_id):
 
     room = rooms[room_id]
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'Invalid JSON body'}), 400
     user_message = data.get('message', '')
 
     if not isinstance(user_message, str) or not user_message.strip():

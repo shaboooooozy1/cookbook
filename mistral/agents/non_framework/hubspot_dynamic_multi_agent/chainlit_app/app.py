@@ -7,6 +7,24 @@ import re
 import asyncio
 import os
 
+# Chainlit applies allow_origins (.chainlit/config.toml) to HTTP requests only. Make the
+# Socket.IO endpoint that carries the chat enforce the same list, so that another web
+# page cannot drive this agent while it runs locally. This uses Chainlit internals:
+# re-test it when upgrading Chainlit.
+from chainlit.config import config, config_file
+from chainlit.server import sio
+
+_allowed_origins = list(config.project.allow_origins)
+# Engine.IO skips the Origin check for an empty list and accepts every origin for "*",
+# which is what Chainlit writes when it finds no .chainlit/config.toml where it starts.
+if not _allowed_origins or "*" in _allowed_origins:
+    raise RuntimeError(
+        f"allow_origins in {config_file} is {_allowed_origins!r}, which would let any web "
+        "page drive this agent. Start the app from its own directory, so that Chainlit "
+        "loads the sample's .chainlit/config.toml, and keep explicit origins there."
+    )
+sio.eio.cors_allowed_origins = _allowed_origins
+
 # Only these HubSpot CRM object types may be written back by model-generated update payloads.
 ALLOWED_OBJECT_TYPES = {"deals", "contacts", "companies"}
 
@@ -69,14 +87,35 @@ class HubSpotConnector:
 
     async def batch_update(self, updates: Dict) -> None:
         """Perform batch updates to HubSpot"""
+        # Validate the whole payload before the first write, so a payload that is
+        # rejected never leaves some object types already updated in HubSpot.
+        if not isinstance(updates, dict):
+            raise ValueError("Update payload must be a JSON object keyed by object type")
         for object_type, update_list in updates.items():
             if object_type not in ALLOWED_OBJECT_TYPES:
                 raise ValueError(f"Refusing update for unknown object type: {object_type!r}")
+            if not isinstance(update_list, list):
+                raise ValueError(f"Updates for {object_type!r} must be a list of records")
             for item in update_list:
                 if (not isinstance(item, dict)
                         or not re.fullmatch(r"\d+", str(item.get("id", "")))
                         or not isinstance(item.get("properties"), dict)):
                     raise ValueError(f"Malformed update record: {item!r}")
+        try:
+            # json.loads turns 1e309 or NaN into a float that Requests refuses to send,
+            # which would only fail after the earlier batches were written.
+            json.dumps(updates, allow_nan=False)
+        except ValueError as e:
+            raise ValueError(f"Update payload is not valid JSON: {e}") from e
+
+        written_types = []  # object types with records already updated in HubSpot
+
+        def already_written() -> str:
+            # HubSpot batch updates are not transactional: name what was already written.
+            return (f" (records already updated in HubSpot: {', '.join(written_types)})"
+                    if written_types else "")
+
+        for object_type, update_list in updates.items():
             if not update_list:
                 continue
 
@@ -93,9 +132,23 @@ class HubSpotConnector:
                 batch = update_list[i:i+100]
                 payload = {"inputs": batch}
 
-                response = requests.post(url, headers=headers, json=payload)
+                try:
+                    response = requests.post(url, headers=headers, json=payload)
+                except requests.RequestException as e:
+                    raise Exception(f"HubSpot request failed: {e}. This {object_type} batch may "
+                                    f"or may not have been applied{already_written()}") from e
+                if response.status_code == 207 and object_type not in written_types:
+                    # 207: records in "results" were updated, those in "errors" were not.
+                    try:
+                        updated = response.json().get("results")
+                    except (ValueError, AttributeError):
+                        updated = True  # unreadable body: do not report that nothing was written
+                    if updated:
+                        written_types.append(object_type)
                 if response.status_code not in [200, 202]:
-                    raise Exception(f"HubSpot update error: {response.text}")
+                    raise Exception(f"HubSpot update error: {response.text}{already_written()}")
+                if object_type not in written_types:
+                    written_types.append(object_type)
 
 async def magistral_reasoning(prompt: str) -> Dict[str, str]:
     """Use reasoning model for query analysis and planning"""
