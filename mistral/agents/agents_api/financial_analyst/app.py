@@ -11,10 +11,19 @@ from loguru import logger
 # Socket.IO endpoint that carries the chat enforce the same list, so that another web
 # page cannot drive this agent while it runs locally. This uses Chainlit internals:
 # re-test it when upgrading Chainlit.
-from chainlit.config import config
+from chainlit.config import config, config_file
 from chainlit.server import sio
 
-sio.eio.cors_allowed_origins = list(config.project.allow_origins)
+_allowed_origins = list(config.project.allow_origins)
+# Engine.IO skips the Origin check for an empty list and accepts every origin for "*",
+# which is what Chainlit writes when it finds no .chainlit/config.toml where it starts.
+if not _allowed_origins or "*" in _allowed_origins:
+    raise RuntimeError(
+        f"allow_origins in {config_file} is {_allowed_origins!r}, which would let any web "
+        "page drive this agent. Start the app from its own directory, so that Chainlit "
+        "loads the sample's .chainlit/config.toml, and keep explicit origins there."
+    )
+sio.eio.cors_allowed_origins = _allowed_origins
 
 cwd = Path(__file__).parent
 MODEL = "mistral-medium-latest"
