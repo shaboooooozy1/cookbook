@@ -101,6 +101,12 @@ class HubSpotConnector:
                         or not re.fullmatch(r"\d+", str(item.get("id", "")))
                         or not isinstance(item.get("properties"), dict)):
                     raise ValueError(f"Malformed update record: {item!r}")
+        try:
+            # json.loads turns 1e309 or NaN into a float that Requests refuses to send,
+            # which would only fail after the earlier batches were written.
+            json.dumps(updates, allow_nan=False)
+        except ValueError as e:
+            raise ValueError(f"Update payload is not valid JSON: {e}") from e
 
         written_types = []  # object types with at least one batch already written
         for object_type, update_list in updates.items():
